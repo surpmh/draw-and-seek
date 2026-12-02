@@ -30,7 +30,8 @@ export async function GET(
   const cached = cache ? await cache.match(cacheKey) : undefined;
   if (cached) return cached;
 
-  const meta = await readTilesetMeta();
+  const requestedVersion = Number(new URL(_req.url).searchParams.get("v"));
+  const meta = await readTilesetMeta(Number.isSafeInteger(requestedVersion) && requestedVersion > 0 ? requestedVersion : undefined);
   if (zi < 0 || zi > meta.maxZoom || xi < 0 || yi < 0) {
     return new NextResponse("tile out of range", { status: 404 });
   }

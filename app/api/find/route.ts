@@ -79,7 +79,7 @@ export async function POST(req: Request) {
   // 수행해 클라이언트가 새 버전을 보면 새 타일도 준비된 상태를 보장한다.
   after(async () => {
     try {
-      const meta = await readTilesetMeta();
+      const meta = await readTilesetMeta(undefined, true);
       const { data: unfoundRows, error: queryError } = await db
         .from("drawings")
         .select("id, x, y, w, h, image_path")

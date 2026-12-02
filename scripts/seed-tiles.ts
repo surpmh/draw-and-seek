@@ -3,6 +3,8 @@
  *
  *   npm run seed                  → 플레이스홀더 도안(8192×5120)을 생성해 타일링
  *   npm run seed -- path/to.png   → 실제 도안으로 타일링 (도안 교체 시 재실행하면 끝)
+ *   npm run seed -- upscaled.webp --world-width 4096 --world-height 2305 --pixel-ratio 4
+ *                               → 그림 좌표를 유지하며 4배 해상도 타일 생성
  *
  * 출력:
  *   data/tiles/base/{z}/{x}/{y}.webp    원본 타일 (재합성 입력, 불변)
@@ -104,7 +106,19 @@ function placeholderSvg(w: number, h: number): string {
 // ---- 타일링 ----
 
 async function main() {
-  const srcPath = process.argv[2];
+  const args = process.argv.slice(2);
+  const srcPath = args[0] && !args[0].startsWith("--") ? args.shift() : undefined;
+  const options = new Map<string, number>();
+  for (let i = 0; i < args.length; i += 2) {
+    if (!["--world-width", "--world-height", "--pixel-ratio"].includes(args[i]) || !args[i + 1]) {
+      throw new Error(`알 수 없거나 값이 빠진 옵션: ${args[i]}`);
+    }
+    const value = Number(args[i + 1]);
+    if (!Number.isSafeInteger(value) || value <= 0) throw new Error(`${args[i]}는 양의 정수여야 합니다`);
+    options.set(args[i], value);
+  }
+  const pixelRatio = options.get("--pixel-ratio") ?? 1;
+  if (![1, 2, 4, 8].includes(pixelRatio)) throw new Error("--pixel-ratio는 1, 2, 4, 8 중 하나여야 합니다");
   let source: Buffer;
 
   if (srcPath) {
@@ -120,23 +134,27 @@ async function main() {
   }
 
   const img = sharp(source, { limitInputPixels: false });
-  const { width, height } = await img.metadata();
-  if (!width || !height) throw new Error("이미지 크기를 읽을 수 없습니다");
+  const sourceMeta = await img.metadata();
+  if (!sourceMeta.width || !sourceMeta.height) throw new Error("이미지 크기를 읽을 수 없습니다");
+  const width = options.get("--world-width") ?? Math.round(sourceMeta.width / pixelRatio);
+  const height = options.get("--world-height") ?? Math.round(sourceMeta.height / pixelRatio);
 
-  const maxZoom = Math.max(0, Math.ceil(Math.log2(Math.max(width, height) / TILE)));
-  console.log(`크기 ${width}×${height}, 타일 ${TILE}px, maxZoom ${maxZoom}`);
+  const baseZoom = Math.max(0, Math.ceil(Math.log2(Math.max(width, height) / TILE)));
+  const maxZoom = baseZoom + Math.log2(pixelRatio);
+  console.log(`월드 ${width}×${height}, 이미지 ${width * pixelRatio}×${height * pixelRatio}, 타일 ${TILE}px, baseZoom ${baseZoom}, maxZoom ${maxZoom}`);
 
   await fs.rm(TILES_DIR, { recursive: true, force: true });
 
   let total = 0;
   for (let z = maxZoom; z >= 0; z--) {
-    const scale = 2 ** (z - maxZoom);
+    const scale = 2 ** (z - baseZoom);
     const lw = Math.max(1, Math.round(width * scale));
     const lh = Math.max(1, Math.round(height * scale));
+    // 큰 PNG를 타일마다 다시 디코딩하지 않도록 레벨당 한 번만 픽셀 버퍼로 만든다.
     const level = await sharp(source, { limitInputPixels: false })
-      .resize(lw, lh)
-      .png()
-      .toBuffer();
+      .resize(lw, lh, { fit: "fill" })
+      .raw()
+      .toBuffer({ resolveWithObject: true });
 
     const tilesX = Math.ceil(lw / TILE);
     const tilesY = Math.ceil(lh / TILE);
@@ -144,7 +162,7 @@ async function main() {
       for (let tx = 0; tx < tilesX; tx++) {
         const left = tx * TILE;
         const top = ty * TILE;
-        const webp = await sharp(level)
+        const webp = await sharp(level.data, { raw: { width: lw, height: lh, channels: level.info.channels } })
           .extract({ left, top, width: Math.min(TILE, lw - left), height: Math.min(TILE, lh - top) })
           .webp({ quality: 95 })
           .toBuffer();
@@ -162,7 +180,7 @@ async function main() {
 
   await fs.writeFile(
     path.join(TILES_DIR, "meta.json"),
-    JSON.stringify({ width, height, tileSize: TILE, maxZoom }, null, 2),
+    JSON.stringify({ width, height, tileSize: TILE, maxZoom, ...(pixelRatio > 1 ? { baseZoom } : {}) }, null, 2),
   );
   console.log(`완료: 총 ${total}타일 (base+serve) → ${TILES_DIR}`);
 }

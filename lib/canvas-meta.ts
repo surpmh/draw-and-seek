@@ -1,22 +1,34 @@
-import { storageDownload } from "./storage";
+import { storageDownloadFresh } from "./storage";
 
 export interface TilesetMeta {
   width: number;
   height: number;
   tileSize: number;
   maxZoom: number;
+  baseZoom?: number;
 }
 
 let cached: TilesetMeta | null = null;
+let cachedVersion: number | undefined;
+let pending: { version: number | undefined; result: Promise<TilesetMeta> } | null = null;
 
-export async function readTilesetMeta(): Promise<TilesetMeta> {
-  if (cached) return cached;
-  const raw = await storageDownload("tiles/meta.json");
-  if (!raw) {
-    throw new Error("tiles/meta.json이 Storage에 없습니다 — npm run sync-storage 를 먼저 실행하세요");
+export async function readTilesetMeta(version?: number, fresh = false): Promise<TilesetMeta> {
+  if (!fresh && cached && (version === undefined || cachedVersion === version)) return cached;
+  if (!fresh && pending && pending.version === version) return pending.result;
+  const result = (async () => {
+    const raw = await storageDownloadFresh("tiles/meta.json");
+    if (!raw) throw new Error("tiles/meta.json이 Storage에 없습니다 — npm run sync-storage 를 먼저 실행하세요");
+    const meta = JSON.parse(raw.toString("utf8")) as TilesetMeta;
+    cached = meta;
+    cachedVersion = version;
+    return meta;
+  })();
+  pending = { version, result };
+  try {
+    return await result;
+  } finally {
+    if (pending?.result === result) pending = null;
   }
-  cached = JSON.parse(raw.toString("utf8")) as TilesetMeta;
-  return cached;
 }
 
 /**

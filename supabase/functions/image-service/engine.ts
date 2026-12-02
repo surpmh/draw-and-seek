@@ -9,6 +9,7 @@ import {
   type IMagickImage,
 } from "@imagemagick/magick-wasm";
 import { measureInk } from "./shared/ink-metrics.ts";
+import { worldPerLevelPx } from "./shared/tiles.ts";
 
 export const initializeImageEngine = initializeImageMagick;
 
@@ -24,7 +25,7 @@ export interface DrawingReference {
 export interface TileRequest {
   tile: { z: number; tx: number; ty: number };
   drawings: DrawingReference[];
-  meta: { width: number; height: number; maxZoom: number };
+  meta: { width: number; height: number; maxZoom: number; baseZoom?: number };
 }
 
 export class BadImageError extends Error {}
@@ -106,7 +107,7 @@ export function compositeTile(
   request: TileRequest,
 ): Uint8Array {
   const { tile, meta } = request;
-  const f = 2 ** (meta.maxZoom - tile.z);
+  const f = worldPerLevelPx(tile.z, meta);
   const tileLeft = tile.tx * 512 * f, tileTop = tile.ty * 512 * f;
   return ImageMagick.read(base, (image) => {
     for (const drawing of overlays) {

@@ -12,7 +12,7 @@ async function recompositeAndBump(
   db: ReturnType<typeof getServiceClient>,
   bbox: { x: number; y: number; w: number; h: number },
 ): Promise<number | NextResponse> {
-  const meta = await readTilesetMeta();
+  const meta = await readTilesetMeta(undefined, true);
   const { data: unfoundRows, error } = await db
     .from("drawings")
     .select("id, x, y, w, h, image_path")

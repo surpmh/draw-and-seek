@@ -33,7 +33,7 @@ function createRoute(cachedResponse) {
     "@/lib/storage": { storageDownloadFresh: async () => { downloads++; return Buffer.from("fresh tile"); } },
   };
   vm.runInNewContext(outputText, {
-    module, exports: module.exports, require: (name) => mocks[name], Uint8Array,
+    module, exports: module.exports, require: (name) => mocks[name], Uint8Array, URL,
     caches: { open: async (name) => { assert.equal(name, "drawandseek-tiles"); return cache; } },
   }, { filename });
   return { GET: module.exports.GET, keys, writes, after, downloads: () => downloads };

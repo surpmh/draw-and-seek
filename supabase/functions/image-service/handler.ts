@@ -2,6 +2,7 @@ import {
   BadImageError, compositeSource, compositeTile, inspectPng, prepareDrawing, thumbnail,
   type TileRequest,
 } from "./engine.ts";
+import { worldPerLevelPx } from "./shared/tiles.ts";
 
 export interface ImageStorage {
   download(key: string): Promise<Uint8Array | null>;
@@ -33,7 +34,10 @@ function validateTile(payload: TileRequest) {
     tile.z < 0 || tile.z > meta.maxZoom || tile.tx < 0 || tile.ty < 0) {
     throw new BadImageError("잘못된 타일 요청");
   }
-  const f = 2 ** (meta.maxZoom - tile.z);
+  if (meta.baseZoom !== undefined && (!Number.isInteger(meta.baseZoom) || meta.baseZoom < 0 || meta.baseZoom > meta.maxZoom)) {
+    throw new BadImageError("잘못된 기준 줌 레벨");
+  }
+  const f = worldPerLevelPx(tile.z, meta);
   if (tile.tx >= Math.ceil(meta.width / (512 * f)) || tile.ty >= Math.ceil(meta.height / (512 * f))) {
     throw new BadImageError("캔버스 밖 타일");
   }
@@ -81,11 +85,17 @@ export function createImageHandler(storage: ImageStorage, secret: string) {
         const { tile, drawings, meta } = payload;
         const base = await storage.download(`tiles/base/${tile.z}/${tile.tx}/${tile.ty}.webp`);
         if (!base) throw new Error("base tile missing");
-        const f = 2 ** (meta.maxZoom - tile.z);
+        const f = worldPerLevelPx(tile.z, meta);
         const left = tile.tx * 512 * f, top = tile.ty * 512 * f;
         const overlapping = drawings.filter((d) => d.x + d.w > left && d.x < left + 512 * f && d.y + d.h > top && d.y < top + 512 * f);
         const overlays = [];
         for (const drawing of overlapping) {
+          if (f < 1) {
+            const source = await storage.download(`drawings/${drawing.image_path}`);
+            if (!source) throw new Error("drawing image missing");
+            overlays.push({ ...drawing, bytes: source });
+            continue;
+          }
           let source = await storage.download(`composites/${drawing.image_path}`);
           if (!source) {
             const original = await storage.download(`drawings/${drawing.image_path}`);

@@ -3,6 +3,8 @@ export interface CanvasMeta {
   height: number;
   tileSize: number;
   maxZoom: number;
+  /** 월드 1px = 이미지 1px인 레벨. 생략하면 기존 타일셋처럼 maxZoom을 사용한다. */
+  baseZoom?: number;
   version: number;
   remainCount: number;
 }
@@ -25,14 +27,14 @@ export interface TileSpec {
 }
 
 /** 화면 배율 s에서 업스케일 블러 없이 표시할 수 있는 최소 상세도의 레벨 */
-export function levelForScale(s: number, maxZoom: number): number {
-  const z = maxZoom + Math.floor(Math.log2(s) + 1e-9);
+export function levelForScale(s: number, maxZoom: number, baseZoom = maxZoom, pixelRatio = 1): number {
+  const z = baseZoom + Math.ceil(Math.log2(s * pixelRatio) - 1e-9);
   return Math.max(0, Math.min(maxZoom, z));
 }
 
 /** 레벨 z의 픽셀 1개가 차지하는 월드 픽셀 수 */
-function worldPerLevelPx(z: number, maxZoom: number): number {
-  return 2 ** (maxZoom - z);
+export function worldPerLevelPx(z: number, meta: Pick<CanvasMeta, "maxZoom" | "baseZoom">): number {
+  return 2 ** ((meta.baseZoom ?? meta.maxZoom) - z);
 }
 
 function tileCounts(meta: Pick<CanvasMeta, "width" | "height" | "tileSize">, f: number) {
@@ -48,9 +50,9 @@ export function visibleTiles(
   vw: number,
   vh: number,
   meta: CanvasMeta,
-  z = levelForScale(view.s, meta.maxZoom),
+  z = levelForScale(view.s, meta.maxZoom, meta.baseZoom),
 ): TileSpec[] {
-  const f = worldPerLevelPx(z, meta.maxZoom);
+  const f = worldPerLevelPx(z, meta);
   const span = meta.tileSize * f; // 타일 하나의 월드 크기
   const { tilesX, tilesY } = tileCounts(meta, f);
 

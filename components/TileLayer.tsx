@@ -36,7 +36,8 @@ export function TileLayer({
 
   // 제스처 중엔 시작 시점 레벨 유지(줌아웃은 한 단계까지만 — 고정 레벨 타일 수 폭증 방지).
   // 레벨 교체는 손을 뗀 뒤 한 번만 일어난다.
-  const natural = levelForScale(view.s, meta.maxZoom);
+  const pixelRatio = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+  const natural = levelForScale(view.s, meta.maxZoom, meta.baseZoom, pixelRatio);
   let z = natural;
   if (gesturing && frozenZ.current !== null) {
     z = Math.min(meta.maxZoom, frozenZ.current, natural + 1);

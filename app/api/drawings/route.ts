@@ -74,7 +74,7 @@ export async function POST(req: Request) {
     return new NextResponse("배치 좌표가 올바르지 않습니다", { status: 400 });
   }
 
-  const meta = await readTilesetMeta();
+  const meta = await readTilesetMeta(undefined, true);
   const db = getServiceClient();
 
   // 레이트리밋: 최근 1시간 업로드 수

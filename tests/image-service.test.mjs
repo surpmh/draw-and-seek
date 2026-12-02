@@ -117,3 +117,20 @@ test("tile processing handles many overlapping small images with bounded output"
   const metadata = await sharp(output).metadata();
   assert.deepEqual([metadata.width, metadata.height, metadata.format], [512, 512, "webp"]);
 });
+
+test("high resolution compositing preserves world coordinates across tile boundaries and uses the original drawing", async () => {
+  const fixture = storageFixture();
+  const drawing = { id, image_path: `${id}.png`, x: 120, y: 40, w: 16, h: 16 };
+  fixture.files.set(`drawings/${id}.png`, await png(128));
+  fixture.files.set(`composites/${id}.png`, await png(128, 128, { r: 0, g: 0, b: 255, alpha: 1 }));
+  for (const tx of [0, 1]) fixture.files.set(`tiles/base/2/${tx}/0.webp`, await png(512, 512, "white"));
+  const meta = { width: 256, height: 128, baseZoom: 0, maxZoom: 2 };
+  for (const tx of [0, 1]) {
+    const response = await fixture.post("tile", JSON.stringify({ meta, drawings: [drawing], tile: { z: 2, tx, ty: 0 } }));
+    assert.equal(response.status, 200);
+    const [r, g, b] = await pixel(fixture.files.get(`tiles/serve/2/${tx}/0.webp`), tx ? 8 : 500, 180);
+    assert.ok(r > 240 && g < 20 && b < 20, "high resolution tiles use the red original at the same world position");
+  }
+  const invalid = await fixture.post("tile", JSON.stringify({ meta: { ...meta, baseZoom: 3 }, drawings: [], tile: { z: 2, tx: 0, ty: 0 } }));
+  assert.equal(invalid.status, 400);
+});

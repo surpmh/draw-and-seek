@@ -17,3 +17,6 @@ data/*.png
 next-env.d.ts
 .env*.local
 .DS_Store
+
+# 대용량 원본 마스터 (로컬 보관, docs/canvas-artwork.md 참고)
+artwork-upscayl-4x.webp

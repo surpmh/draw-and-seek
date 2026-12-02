@@ -1,5 +1,6 @@
 import { imageService } from "./image-service";
 import { type TilesetMeta } from "./canvas-meta";
+import { worldPerLevelPx } from "./tiles";
 
 /**
  * Worker는 타일 좌표만 계산한다. 이미지 처리는 무료 Supabase Edge Function에서 수행한다.
@@ -23,8 +24,6 @@ export interface TileKey {
   ty: number;
 }
 
-const worldPerPx = (z: number, maxZoom: number) => 2 ** (maxZoom - z);
-
 /** bbox(월드)와 겹치는 모든 줌 레벨의 타일 목록 */
 export function tilesForBbox(
   bbox: { x: number; y: number; w: number; h: number },
@@ -32,7 +31,7 @@ export function tilesForBbox(
 ): TileKey[] {
   const out: TileKey[] = [];
   for (let z = 0; z <= meta.maxZoom; z++) {
-    const f = worldPerPx(z, meta.maxZoom);
+    const f = worldPerLevelPx(z, meta);
     const span = TILE * f;
     const lw = Math.max(1, Math.round(meta.width / f));
     const lh = Math.max(1, Math.round(meta.height / f));
@@ -72,7 +71,7 @@ export async function recompositeTiles(
   // Bound concurrency to avoid overwhelming storage and the six-connection Worker limit.
   for (let i = 0; i < tiles.length; i += 4) {
     await Promise.all(tiles.slice(i, i + 4).map(async (tile) => {
-      const f = worldPerPx(tile.z, meta.maxZoom);
+      const f = worldPerLevelPx(tile.z, meta);
       const left = tile.tx * TILE * f, top = tile.ty * TILE * f;
       const drawings = unfound.filter((d) =>
         d.x + d.w > left && d.x < left + TILE * f && d.y + d.h > top && d.y < top + TILE * f,
