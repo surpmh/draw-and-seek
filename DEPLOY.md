@@ -1,5 +1,20 @@
 # 무료 배포: Cloudflare Workers + Supabase Edge Functions
 
+## 2026-11-16 배포 상태
+
+- 테스트 주소: https://drawandseek.cdd8816.workers.dev
+- Worker 버전: `02da4de4-10ad-4ca9-a3e8-17f57d37b389`
+- Supabase `image-service`: 버전 2, `ACTIVE`
+- 검증: 테스트 57개, Cloudflare 빌드/dry-run, 로컬 Workers 검증, 실제 서버의
+  화면·캔버스·썸네일·관리자 로그인 및 임시 그림 업로드/발견/타일 갱신/히스토리 표시 통과.
+  임시 기기의 DB 행과 해당 이미지 파일은 검증 후 제거했다.
+- 사용자가 Workers와 Supabase 조직 모두 Free 플랜임을 확인했다.
+- 기존 `drawandseek.com`의 네임서버는 가비아다. 현재 Cloudflare 계정에 해당 DNS
+  영역이 없어 사용자 대시보드에서 Free 플랜으로 도메인을 추가해야 한다.
+  Wrangler OAuth에는 영역 생성 권한이 없고 API도 해당 권한 부족으로 거절했다.
+- `drawandseek.com` DNS/네임서버와 기존 Vercel 연결은 아직 변경하지 않았다.
+  도메인 추가 후 할당된 Cloudflare 네임서버와 DNS 레코드를 확인하고 연결을 전환한다.
+
 ## 운영 원칙
 
 Cloudflare **Workers Free**와 Supabase **Free**만 사용한다. Cloud Run, 유료 Workers,
